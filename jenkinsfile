@@ -1,0 +1,40 @@
+pipeline {
+    agent any
+
+    tools {
+        maven 'maven3'
+        jdk 'jdk25'
+    }
+
+    environment {
+        IMAGE_NAME = 'lakshmee04/docker_jen'
+    }
+
+    stages {
+        stage('Build & Test') {
+            steps {
+                bat 'mvn clean test package'
+            }
+        }
+
+        stage('Docker Build & Push') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'my-doc', usernameVariable: 'DH_USER', passwordVariable: 'DH_PASS')]) {
+                    bat """
+                        echo %DH_PASS% | docker login -u %DH_USER% --password-stdin
+                        docker build -t %IMAGE_NAME%:%BUILD_NUMBER% -t %IMAGE_NAME%:latest .
+                        docker push %IMAGE_NAME%:%BUILD_NUMBER%
+                        docker push %IMAGE_NAME%:latest
+                        docker logout
+                    """
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            cleanWs()
+        }
+    }
+}
