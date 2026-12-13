@@ -2,39 +2,78 @@ pipeline {
     agent any
 
     tools {
-        maven 'maven3'
-        jdk 'jdk25'
+        jdk 'JDK 25'
+        maven 'Maven-3.10'
     }
 
     environment {
-        IMAGE_NAME = 'lakshmee04/docker_jen'
+        DOCKER_IMAGE = "lakshmee04/docker_jen"
+        IMAGE_TAG = "build-${BUILD_NUMBER}"
     }
 
     stages {
-        stage('Build & Test') {
+
+        stage('Checkout') {
             steps {
-                bat 'mvn clean test package'
+                git branch: 'main',
+                    url: 'https://github.com/elakshmi0411-ctrl/docker_jen'
             }
         }
 
-        stage('Docker Build & Push') {
+        stage('Check Java and Maven') {
             steps {
-                withCredentials([usernamePassword(credentialsId: 'my-doc', usernameVariable: 'DH_USER', passwordVariable: 'DH_PASS')]) {
-                    bat """
-                        echo %DH_PASS% | docker login -u %DH_USER% --password-stdin
-                        docker build -t %IMAGE_NAME%:%BUILD_NUMBER% -t %IMAGE_NAME%:latest .
-                        docker push %IMAGE_NAME%:%BUILD_NUMBER%
-                        docker push %IMAGE_NAME%:latest
-                        docker logout
-                    """
+                bat 'java -version'
+                bat 'mvn -version'
+            }
+        }
+
+        stage('Application Build') {
+            steps {
+                echo 'Building Java application...'
+                bat 'mvn clean package'
+            }
+        }
+
+        stage('Docker Image Build') {
+            steps {
+                echo 'Building Docker image...'
+                bat 'docker build -t %DOCKER_IMAGE%:%IMAGE_TAG% .'
+            }
+        }
+
+        stage('Docker Image Tagging') {
+            steps {
+                bat 'docker tag %DOCKER_IMAGE%:%IMAGE_TAG% %DOCKER_IMAGE%:latest'
+            }
+        }
+
+        stage('Push to Docker Hub') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'YOU',
+                        usernameVariable: 'DOCKER_USERNAME',
+                        passwordVariable: 'DOCKER_PASSWORD'
+                    )
+                ]) {
+                    bat '''
+                    docker login -u "%DOCKER_USERNAME%" -p "%DOCKER_PASSWORD%"
+                    docker push %DOCKER_IMAGE%:%IMAGE_TAG%
+                    docker push %DOCKER_IMAGE%:latest
+                    docker logout
+                    '''
                 }
             }
         }
     }
 
     post {
-        always {
-            cleanWs()
+        success {
+            echo 'Docker image successfully pushed to Docker Hub!'
+        }
+
+        failure {
+            echo 'Pipeline failed. Check the Jenkins console output.'
         }
     }
 }
