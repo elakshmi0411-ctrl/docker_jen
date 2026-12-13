@@ -4,7 +4,7 @@
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>com.example</groupId>
-  <artifactId>git_mav</artifactId>
+  <artifactId>docker_jen</artifactId>
   <version>0.0.1-SNAPSHOT</version>
 
   <name>git_mav</name>
